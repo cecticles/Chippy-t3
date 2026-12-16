@@ -68,8 +68,10 @@ describe("DesktopEnvironment", () => {
       );
       const production = yield* makeEnvironment();
 
-      assert.equal(development.stateDir, "/Users/alice/.t3/dev");
-      assert.equal(production.stateDir, "/Users/alice/.t3/userdata");
+      assert.equal(development.stateDir, "/Users/alice/.chippy3/dev");
+      assert.equal(production.stateDir, "/Users/alice/.chippy3/userdata");
+      const custom = yield* makeEnvironment({}, { T3CODE_HOME: "/custom/chippy" });
+      assert.equal(custom.stateDir, "/custom/chippy/userdata");
     }),
   );
 });

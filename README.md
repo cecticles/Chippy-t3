@@ -31,6 +31,10 @@ vp run dev
 
 Use the local URL printed by the dev server. Check [Chippy3 releases](https://github.com/cecticles/Chippy-t3/releases) for packaged builds. The upstream app stores, package managers and `t3` npm package distribute T3 Code.
 
+The packaged desktop app starts with its own profile. Chippy3 stores its local server data in `~/.chippy3/userdata` and its macOS browser profile in `~/Library/Application Support/chippy3`. It leaves T3 Code's threads, credentials and settings in place. An explicit `T3CODE_HOME` overrides the server location, so leave it unset to keep the defaults separate.
+
+Maintainers can [prepare a macOS release](./docs/operations/03_release.md#chippy3-for-apple-silicon) from GitHub Actions.
+
 ### Sign in to an agent
 
 Chippy3 needs one agent that is installed and signed in. For example, install [Claude Code](https://claude.com/product/claude-code) and run `claude auth login`, or install [Codex CLI](https://developers.openai.com/codex/cli) and run `codex login`.
