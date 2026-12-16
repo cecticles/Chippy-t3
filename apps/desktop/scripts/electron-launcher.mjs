@@ -13,19 +13,12 @@ const repoRoot = NodePath.resolve(desktopDir, "..", "..");
 const devBundleIdSuffix = NodePath.basename(repoRoot)
   .toLowerCase()
   .replaceAll(/[^a-z0-9]+/g, "");
-const APP_DISPLAY_NAME = isDevelopment ? "T3 Code (Dev)" : "T3 Code (Beta)";
+const APP_DISPLAY_NAME = isDevelopment ? "Chippy3 (Dev)" : "Chippy3";
 const APP_BUNDLE_ID = isDevelopment
-  ? `com.t3tools.t3code.dev.${devBundleIdSuffix || "local"}`
-  : "com.t3tools.t3code";
-const APP_PROTOCOL_SCHEMES = isDevelopment ? ["t3code-dev"] : ["t3code"];
+  ? `com.cecticles.chippy3.dev.${devBundleIdSuffix || "local"}`
+  : "com.cecticles.chippy3";
+const APP_PROTOCOL_SCHEMES = isDevelopment ? ["chippy3-dev"] : ["chippy3"];
 const LAUNCHER_VERSION = 21;
-const developmentMacIconPngPath = NodePath.join(
-  repoRoot,
-  "assets",
-  "dev",
-  "blueprint-macos-1024.png",
-);
-const productionMacIconPngPath = NodePath.join(repoRoot, "assets", "prod", "black-macos-1024.png");
 // oxlint-disable-next-line t3code/no-global-process-runtime -- Standalone launcher script has no Effect runtime.
 const hostPlatform = NodeOS.platform();
 
@@ -200,66 +193,6 @@ function registerMacLauncherBundle(appBundlePath) {
   }
 }
 
-// Bundle-internal paths are macOS paths whatever host builds them.
-function resolveMacLauncherIconPaths(runtimeDir, development = isDevelopment) {
-  return {
-    sourceIconPath: development ? developmentMacIconPngPath : productionMacIconPngPath,
-    generatedIconPath: NodePath.posix.join(
-      runtimeDir,
-      development ? "icon-dev.icns" : "icon-prod.icns",
-    ),
-  };
-}
-
-function ensureMacIconIcns(runtimeDir) {
-  const { sourceIconPath, generatedIconPath } = resolveMacLauncherIconPaths(runtimeDir);
-  NodeFS.mkdirSync(runtimeDir, { recursive: true });
-
-  if (!NodeFS.existsSync(sourceIconPath)) {
-    throw new Error(`Desktop macOS icon source is missing at ${sourceIconPath}`);
-  }
-
-  const sourceMtimeMs = NodeFS.statSync(sourceIconPath).mtimeMs;
-  if (
-    NodeFS.existsSync(generatedIconPath) &&
-    NodeFS.statSync(generatedIconPath).mtimeMs >= sourceMtimeMs
-  ) {
-    return generatedIconPath;
-  }
-
-  const iconsetRoot = NodeFS.mkdtempSync(NodePath.join(runtimeDir, "dev-iconset-"));
-  const iconsetDir = NodePath.join(iconsetRoot, "icon.iconset");
-  NodeFS.mkdirSync(iconsetDir, { recursive: true });
-
-  try {
-    for (const size of [16, 32, 128, 256, 512]) {
-      runChecked("sips", [
-        "-z",
-        String(size),
-        String(size),
-        sourceIconPath,
-        "--out",
-        NodePath.join(iconsetDir, `icon_${size}x${size}.png`),
-      ]);
-
-      const retinaSize = size * 2;
-      runChecked("sips", [
-        "-z",
-        String(retinaSize),
-        String(retinaSize),
-        sourceIconPath,
-        "--out",
-        NodePath.join(iconsetDir, `icon_${size}x${size}@2x.png`),
-      ]);
-    }
-
-    runChecked("iconutil", ["-c", "icns", iconsetDir, "-o", generatedIconPath]);
-    return generatedIconPath;
-  } finally {
-    NodeFS.rmSync(iconsetRoot, { recursive: true, force: true });
-  }
-}
-
 function resolveMacBundleInfoPlistStrings(executableName) {
   return {
     CFBundleDisplayName: APP_DISPLAY_NAME,
@@ -268,10 +201,10 @@ function resolveMacBundleInfoPlistStrings(executableName) {
     CFBundleExecutable: executableName,
     CFBundleIconFile: "icon.icns",
     NSScreenCaptureUsageDescription:
-      "T3 Code uses screen access for window snapshots and to start chat minimap audio sync. Sync stops video immediately.",
+      "Chippy3 uses screen access for window snapshots and to start chat minimap audio sync. Sync stops video immediately.",
     NSAudioCaptureUsageDescription:
       "The chat minimap reacts to system audio, including calls and alerts. Audio stays on this Mac and is never saved.",
-    NSDocumentsFolderUsageDescription: "T3 Code reads project files you open in the desktop app.",
+    NSDocumentsFolderUsageDescription: "Chippy3 reads project files you open in the desktop app.",
   };
 }
 
@@ -352,7 +285,7 @@ function buildMacLauncher(electronBinaryPath) {
   const launcherBinaryPath = isDevelopment
     ? developmentPaths.launcherBinaryPath
     : runtimeElectronBinaryPath;
-  const iconPath = ensureMacIconIcns(runtimeDir);
+  const iconPath = NodePath.join(repoRoot, "assets", "chippy3", "Chippy3-Dipped.icns");
   const metadataPath = NodePath.join(runtimeDir, "metadata.json");
 
   NodeFS.mkdirSync(runtimeDir, { recursive: true });

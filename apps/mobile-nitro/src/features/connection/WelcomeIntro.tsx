@@ -19,7 +19,8 @@ import lightMark from "../../../../mobile/assets/welcome-motion/light/mark.png";
 import lightLight from "../../../../mobile/assets/welcome-motion/light/light.png";
 import lightTrail from "../../../../mobile/assets/welcome-motion/light/trail.png";
 import lightSpark from "../../../../mobile/assets/welcome-motion/light/spark.png";
-import welcome from "../../../../mobile/assets/welcome.jpg";
+import darkSplash from "../../../../mobile/assets/splash/welcome-dark.png";
+import lightSplash from "../../../../mobile/assets/splash/welcome-light.png";
 
 type Scheme = "light" | "dark";
 const sources = {
@@ -110,9 +111,12 @@ export function WelcomeIntro({
   return (
     <>
       <View layout={{ width, height: 380 * unit, overflow: "hidden" }}>
-        {/* The still is dark artwork; the light screen shows its text alone. */}
-        {images === null && scheme === "dark" ? (
-          <Image image={welcome} resizeMode="contain" layout={{ width, height: 380 * unit }} />
+        {images === null ? (
+          <Image
+            image={scheme === "dark" ? darkSplash : lightSplash}
+            resizeMode="contain"
+            layout={{ width, height: 380 * unit }}
+          />
         ) : null}
         {images &&
           layers.map((layer, index) => (

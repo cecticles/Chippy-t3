@@ -74,7 +74,7 @@ export default function SpinePage() {
           >
             <SelectTrigger
               size="sm"
-              aria-label={gt({ context: "a T3 Code server to pick" })`Environment`}
+              aria-label={gt({ context: "a Chippy3 server to pick" })`Environment`}
             >
               <SelectValue>{label ?? selected}</SelectValue>
             </SelectTrigger>
