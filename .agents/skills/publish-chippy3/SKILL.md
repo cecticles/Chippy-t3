@@ -1,11 +1,27 @@
 ---
 name: publish-chippy3
-description: Manually build and verify Chippy3 desktop releases for macOS Apple Silicon or Windows x64, create a GitHub release draft, or add missing installers to an existing release in cecticles/Chippy-t3. Use when asked to publish Chippy3 or recover a failed release build.
+description: Publish the next Chippy3 patch for macOS Apple Silicon and Windows x64 in cecticles/Chippy-t3. Use for manual releases, specific versions, drafts, or adding missing installers to an existing release.
 ---
 
 # Publish Chippy3 manually
 
-Use `gh` with `-R cecticles/Chippy-t3` throughout. Never release to upstream. Confirm `git remote get-url origin` identifies this fork and `gh` has write access. Use a stable `X.Y.Z` version (no leading zeros), `tag=v$version`, and only the platforms requested. Ask if the version or scope is unclear. **Draft by default**; publish or add public files only on explicit request.
+Running `/skill:publish-chippy3` with no arguments means **publish the next patch for both macOS Apple Silicon and Windows x64**. Do not ask for a version or a second confirmation. Honor explicit overrides: `/skill:publish-chippy3 0.2.0` publishes that version instead; `draft` leaves the release unpublished. Never publish for a build-only or verification request.
+
+Use `gh` with `-R cecticles/Chippy-t3` throughout. Never release to upstream. Confirm `git remote get-url origin` identifies this fork and `gh` has write access.
+
+## Choose the version
+
+For a new release, use the requested stable `X.Y.Z` version (no leading zeros) unchanged. If omitted, run this once to increment only the patch of GitHub's latest published release:
+
+```bash
+set -euo pipefail
+latest=$(gh api repos/cecticles/Chippy-t3/releases/latest --jq .tag_name)
+[[ "$latest" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || exit 1
+version="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((BASH_REMATCH[3] + 1))"
+echo "$version"
+```
+
+Set `tag=v$version`. Stop on lookup or validation failure. If the automatic tag already exists or has a draft, stop and report the conflict rather than reusing it. For recovery or adding installers, use the existing release's version, never bump it.
 
 ## Pin the source
 
@@ -59,7 +75,7 @@ The empty lease requires a **new** remote branch. The workflow builds its single
 
 ## Release and verify
 
-1. Recheck tag, release state and assets. For new releases calculate `shasum -a 256` on the explicit installer and archive filenames from inside staging, writing `SHA256SUMS` with bare names. Never upload a directory glob, logs, blockmaps or `latest*.yml`. Note supported CPU, signing limitations and macOS Gatekeeper / Windows SmartScreen warnings.
-2. New release: `gh release create "$tag" -R cecticles/Chippy-t3 --target "$sha" --draft --title "Chippy3 $version" --notes-file "$notes"` with the explicit files and manifest appended. Verify the draft before publishing. Use `gh release edit "$tag" -R cecticles/Chippy-t3 --draft=false` only when requested. Publishing a tag may trigger a separate release workflow; don't dispatch it again.
+1. Stop before uploading anything for build-only or verification requests. Require all requested builds and checks to pass. Recheck tag, release state and assets; stop if another publisher claimed the version. For new releases calculate `shasum -a 256` on the explicit installer and archive filenames from inside staging, writing `SHA256SUMS` with bare names. Never upload a directory glob, logs, blockmaps or `latest*.yml`. Note supported CPU, signing limitations and macOS Gatekeeper / Windows SmartScreen warnings.
+2. New release: `gh release create "$tag" -R cecticles/Chippy-t3 --target "$sha" --draft --title "Chippy3 $version" --notes-file "$notes"` with the explicit files and manifest appended. Verify the draft's target SHA, complete asset list, sizes and digests against staging. For a publish request (including the bare skill command), publish the verified release with `gh release edit "$tag" -R cecticles/Chippy-t3 --draft=false` and confirm `isDraft` is false. Publishing a tag may trigger a separate release workflow; don't dispatch it again.
 3. Existing release: preserve its state, notes and files. Stop if immutable. Download and verify its checksum list against GitHub asset digests, retain all entries, and append only the verified new file(s). Upload missing binaries with `gh release upload` without `--clobber`. Verify their remote digests first. Upload the combined manifest under a temporary name, verify it, then rename the old manifest to a backup and the new one to `SHA256SUMS` using the release assets API. Restore the backup on failure. Delete only the backup after verification. Amend the notes to cover the added platform.
 4. Verify GitHub's asset names, sizes, `uploaded` states and `sha256:` digests against local outputs, and check the published tag resolves to `$sha`. Report the release link and any untested platforms. Clean up only worktrees and temporary branches created for this run. Delete the Windows branch with `git push --force-with-lease="refs/heads/$branch:$build" origin ":refs/heads/$branch"` so another user's changes cannot be removed.
