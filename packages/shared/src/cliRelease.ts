@@ -103,10 +103,13 @@ export function desktopUpdateChannelOf(version: string): "latest" | "nightly" {
   return cliReleaseChannelOf(version) === "nightly" ? "nightly" : "latest";
 }
 
+export const DESKTOP_RELEASE_REPOSITORY = "cecticles/Chippy-t3";
+export const DESKTOP_RELEASES_PAGE_URL = `https://github.com/${DESKTOP_RELEASE_REPOSITORY}/releases`;
+
 export function desktopDownloadPage(channel: "latest" | "nightly"): string {
   return channel === "nightly"
-    ? "https://t3.codes/download?channel=nightly"
-    : "https://t3.codes/download";
+    ? `${DESKTOP_RELEASES_PAGE_URL}?q=nightly`
+    : `${DESKTOP_RELEASES_PAGE_URL}/latest`;
 }
 
 /**

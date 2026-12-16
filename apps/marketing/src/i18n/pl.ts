@@ -3,15 +3,16 @@ import type { Messages } from "./en";
 
 export const pl: Messages = {
   layout: {
-    defaultTitle: "T3 Code",
-    defaultDescription: "T3 Code. Open source'owa płaszczyzna sterowania dla agentów kodujących.",
+    fork: "Nieoficjalny fork T3 Code",
+    defaultTitle: "Chippy3",
+    defaultDescription: "Chippy3. Open source'owa płaszczyzna sterowania dla agentów kodujących.",
     socialImageAlt:
-      "T3 Code: open source'owa płaszczyzna sterowania dla agentów kodujących, z Claude Code, Codex, OpenCode, Grok Build, Muse Code i Antigravity.",
-    homeLabel: "Strona główna T3 Code",
+      "Chippy3: open source'owa płaszczyzna sterowania dla agentów kodujących, z Claude Code, Codex, OpenCode, Grok Build, Muse Code i Antigravity.",
+    homeLabel: "Strona główna Chippy3",
     docs: "Dokumentacja",
     webApp: "Wersja webowa",
     download: "Pobierz",
-    starsLabel: "Oznacz T3 Code gwiazdką na GitHubie, {stars} gwiazdek",
+    starsLabel: "Oznacz Chippy3 gwiazdką na GitHubie, {stars} gwiazdek",
     githubStars: "{stars} gwiazdek na GitHubie",
     language: "Język",
     mitLicensed: "Licencja MIT",
@@ -22,8 +23,8 @@ export const pl: Messages = {
     security: "Bezpieczeństwo",
   },
   home: {
-    title: "T3 Code | Open source'owa płaszczyzna sterowania dla agentów kodujących",
-    description: "T3 Code. Open source'owa płaszczyzna sterowania dla agentów kodujących.",
+    title: "Chippy3 | Open source'owa płaszczyzna sterowania dla agentów kodujących",
+    description: "Chippy3. Open source'owa płaszczyzna sterowania dla agentów kodujących.",
     heroTitle: ["Open source'owa", "płaszczyzna sterowania", "dla agentów kodujących."],
     heroSub:
       "Orkiestruj Claude Code, Codex, Antigravity, OpenCode, Grok Build i Muse Code z jednego miejsca. Używaj własnej subskrypcji. Sforkuj całość.",
@@ -34,14 +35,14 @@ export const pl: Messages = {
     downloadForAndroid: "Pobierz na Androida",
     sourceLink: "Ukradnij nasz kod (legalnie)",
     alsoOnPhone: "Dostępne też na telefonie:",
-    screenshotAlt: "T3 Code uruchamiający subagenty Claude, Codex, Muse i Gemini w jednym wątku",
+    screenshotAlt: "Wątek Chippy3 o zapamiętywaniu szerokości paska bocznego",
     endorsementsTitle: "Tolerowany przez ponad {users} programistów",
     endorsementsSub: "Niektórzy nawet tweetowali o tym.",
     endorsementsLabel: "Opinie programistów",
     readPost: "Przeczytaj post {handle} na X",
     harnessTitle: "Przynieś własną subskrypcję",
     harnessBody:
-      "T3 Code nie odsprzedaje tokenów. Podłącz Claude Code, Codex, Antigravity, OpenCode, Grok Build lub Muse Code z danymi uwierzytelniającymi, które już masz. My nimi orkiestrujemy, a Ty zachowujesz swój plan.",
+      "Chippy3 nie odsprzedaje tokenów. Podłącz Claude Code, Codex, Antigravity, OpenCode, Grok Build lub Muse Code z danymi uwierzytelniającymi, które już masz. My nimi orkiestrujemy, a Ty zachowujesz swój plan.",
     googleSignIn: "Logowanie Google",
     harnessPoints: [
       "Bez odsprzedaży kluczy. Bez limitów.",
@@ -49,7 +50,7 @@ export const pl: Messages = {
       "Kolejne harnessy wypuszczamy co tydzień.",
     ],
     gitVisualLabel:
-      "Ilustracja przepływu Git w T3 Code: przegląd diffa, commit i push zmian oraz otwarcie pull requesta.",
+      "Ilustracja przepływu Git w Chippy3: przegląd diffa, commit i push zmian oraz otwarcie pull requesta.",
     prReady: "Gotowy",
     prCommits: "3 commity",
     viewDiff: "Zobacz diff",
@@ -78,15 +79,14 @@ export const pl: Messages = {
     browseSource: "Przeglądaj kod źródłowy",
     ctaTitle: "Twoi agenci zasługują na coś lepszego niż terminal.",
     ctaSub:
-      "T3 Code jest darmowy, open source i szybki. Zainstaluj go, podłącz harness, za który już płacisz, i pozwól agentom zabrać się do pracy.",
+      "Chippy3 jest darmowy, open source i szybki. Zainstaluj go, podłącz harness, za który już płacisz, i pozwól agentom zabrać się do pracy.",
     otherPlatforms: "Inne platformy",
   },
   download: {
-    title: "Pobierz T3 Code na macOS, Windows i Linux | T3 Code",
-    description:
-      "Pobierz oficjalną aplikację desktopową T3 Code na macOS, Windows lub Linux albo pobierz aplikacje na iOS i Androida. t3.codes to jedyna oficjalna strona pobierania.",
+    title: "Pobierz Chippy3 na macOS, Windows i Linux | Chippy3",
+    description: "Chippy3 · Nieoficjalny fork T3 Code",
     breadcrumb: "Pobierz",
-    heading: "Pobierz T3 Code",
+    heading: "Pobierz Chippy3",
     channelLabel: "Kanał wydań",
     stable: "Stabilna",
     nightly: "Nightly",

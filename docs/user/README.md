@@ -3,13 +3,13 @@
 slug: index
 ---
 
-# T3 Code User Guide
+# Chippy3 User Guide
 
-Welcome to T3 Code. This guide explains how T3 Code works, what you need before starting, what to expect, and where to find documentation for every feature.
+Chippy3 is an independent, unofficial fork of T3 Code. [Run Chippy3 from this checkout](https://github.com/cecticles/Chippy-t3#run-chippy3). The installation links and service names in the upstream guides refer to T3 Code.
 
-## How T3 Code works
+## How Chippy3 works
 
-T3 Code is an open-source control plane for coding agents. It gives the coding agents already installed on your computer (or server) one fast, unified interface across **desktop**, **web** (`app.t3.codes` or local), and **mobile** (iOS and Android).
+Chippy3 is an open-source control plane for coding agents. It gives the coding agents already installed on your computer (or server) one fast, unified interface across **desktop**, **web** (`app.t3.codes` or local), and **mobile** (iOS and Android).
 
 ![Desktop, web, and phone clients connect to the T3 Code server on your host, which drives the coding agents installed there; agents talk directly to your provider](./images/how-it-works.svg)
 

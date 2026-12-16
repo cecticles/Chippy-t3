@@ -30,32 +30,32 @@ function sidebarFromReadme() {
 }
 
 export default defineConfig({
-  title: "T3 Code Docs",
+  title: "Chippy3 Docs",
   description:
-    "How to install, use, and run T3 Code, the open-source control plane for coding agents.",
-  logo: { image: "/logo.svg", text: "Code", href: "https://t3.codes" },
-  github: { owner: "pingdotgg", repo: "t3code", dir: "apps/docs" },
+    "How to install, use, and run Chippy3, the open-source control plane for coding agents.",
+  logo: { image: "/apple-touch-icon.png", text: "Chippy3", href: "/" },
+  github: { owner: "cecticles", repo: "Chippy-t3", dir: "docs/user" },
   theme: { mode: "dark", toggle: false },
   content: { root: DOCS_ROOT },
   navigation: {
     sidebar: sidebarFromReadme(),
-    actions: [{ href: "https://t3.codes/download", label: "Download" }],
+    actions: [{ href: "https://github.com/cecticles/Chippy-t3/releases", label: "Download" }],
     // The footer lists GitHub as a text link, like t3.codes.
     repo: false,
   },
   // Mirrors the t3.codes footer in apps/marketing/src/layouts/Layout.astro.
   footer: {
-    copyright: `© ${new Date().getFullYear()} T3 Tools Inc · MIT licensed`,
+    copyright: `Chippy3 · MIT licensed`,
     links: [
-      { label: "GitHub", href: "https://github.com/pingdotgg/t3code" },
+      { label: "GitHub", href: "https://github.com/cecticles/Chippy-t3" },
       { label: "Discord", href: "https://discord.gg/jn4EGJjrvv" },
-      { label: "Download", href: "https://t3.codes/download" },
+      { label: "Download", href: "https://github.com/cecticles/Chippy-t3/releases" },
       {
-        label: "iOS app",
+        label: "T3 Code · iOS app",
         href: "https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824",
       },
       {
-        label: "Android app",
+        label: "T3 Code · Android app",
         href: "https://play.google.com/store/apps/details?id=com.t3tools.t3code",
       },
       { label: "Terms", href: "https://t3.codes/terms-of-service" },
@@ -67,6 +67,6 @@ export default defineConfig({
   feedback: false,
   // apps/marketing serves the site-wide robots.txt.
   seo: { robots: false },
-  // Served from apps/marketing's output at t3.codes/docs.
-  deployment: { site: "https://t3.codes", base: "/docs" },
+  // Served from the marketing build under /docs.
+  deployment: { site: process.env.CHIPPY3_SITE_URL ?? "http://localhost:4173", base: "/docs" },
 });
