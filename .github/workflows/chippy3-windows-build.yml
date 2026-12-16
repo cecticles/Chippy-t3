@@ -1,0 +1,143 @@
+name: Chippy3 Windows build
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
+  push:
+    branches: ["build/chippy3-windows-v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    if: github.repository == 'cecticles/Chippy-t3'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      version: ${{ steps.source.outputs.version }}
+      sha: ${{ steps.source.outputs.sha }}
+      digest: ${{ steps.runtime.outputs.digest }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+      - name: Pin both builds to the same release commit
+        id: source
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [[ "$GITHUB_REF_NAME" == build/chippy3-windows-v* ]]; then
+            VERSION="${GITHUB_REF_NAME#build/chippy3-windows-v}"
+            git switch --detach HEAD~1
+          fi
+          [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "Source: $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+      - uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1.15.0
+        with:
+          node-version-file: package.json
+          cache: false
+          run-install: false
+      - run: vp install --frozen-lockfile
+      - name: Build and launch the Linux x64 server for WSL
+        id: runtime
+        env:
+          VERSION: ${{ steps.source.outputs.version }}
+        run: |
+          command -v patchelf || { sudo apt-get update && sudo apt-get install -y patchelf; }
+          node scripts/update-release-package-versions.ts "$VERSION"
+          vp run --filter t3 build
+          node scripts/apply-web-brand-assets.ts production apps/server/dist/client
+          node apps/server/scripts/cli.ts build-exe --verbose
+          cargo build --locked --release --manifest-path native/resource-monitor/Cargo.toml
+          mkdir -p monitor/linux-x64
+          cp native/resource-monitor/target/release/t3-resource-monitor monitor/linux-x64/
+          node scripts/build-cli-archive.ts --platform linux --arch x64 --version "$VERSION" --resource-monitor-dir monitor
+          archive="release-cli/t3-$VERSION-linux-x64.tar.gz"
+          node scripts/smoke-cli-archive.ts --archive "$archive" --expect-version "$VERSION"
+          echo "digest=$(sha256sum "$archive" | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wsl-linux-x64
+          path: release-cli/t3-${{ steps.source.outputs.version }}-linux-x64.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+  windows:
+    needs: linux
+    runs-on: windows-2025
+    timeout-minutes: 60
+    env:
+      VERSION: ${{ needs.linux.outputs.version }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ needs.linux.outputs.sha }}
+          persist-credentials: false
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: wsl-linux-x64
+          path: wsl-runtime
+      - uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1.15.0
+        with:
+          node-version-file: package.json
+          cache: false
+          run-install: false
+      - run: vp install --frozen-lockfile
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: stable
+          targets: x86_64-pc-windows-msvc
+      - name: Package Windows x64
+        # Skip the loose bytecode cache as cross-builds do. Run the deferred bundle probe after install.
+        env:
+          T3CODE_DESKTOP_UNTRUSTED_BUNDLE: "true"
+        run: node scripts/build-desktop-artifact.ts --platform win --target nsis --arch x64 --build-version "$env:VERSION" --wsl-runtime "wsl-runtime/t3-$env:VERSION-linux-x64.tar.gz" --output-dir release
+      - name: Install and verify native Windows and the embedded WSL runtime
+        env:
+          WSL_SHA256: ${{ needs.linux.outputs.digest }}
+        run: |
+          $file = Get-Item "release/Chippy3-$env:VERSION-x64.exe"
+          $info = $file.VersionInfo
+          if ($info.ProductName -cne 'Chippy3' -or $info.ProductVersion -ne $env:VERSION) {
+            throw "Unexpected installer: $($info.ProductName) $($info.ProductVersion)"
+          }
+          $app = Join-Path $env:RUNNER_TEMP 'Chippy3'
+          $install = Start-Process $file.FullName -ArgumentList '/S', "/D=$app" -PassThru -Wait
+          if ($install.ExitCode -ne 0) { throw "Install failed: $($install.ExitCode)" }
+          $archive = Join-Path $app 'resources/wsl-runtime.tar.gz'
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne $env:WSL_SHA256 -or
+              (Get-Content "$archive.sha256" -Raw).Trim() -ne $env:WSL_SHA256) {
+            throw 'Installed WSL runtime does not match the tested Linux server'
+          }
+          node scripts/verify-windows-desktop-artifact.ts --app-dir "$app" --arch x64 --build-version "$env:VERSION" --verbose
+      - name: Stage installer and checksum
+        run: |
+          $file = Get-Item "release/Chippy3-$env:VERSION-x64.exe"
+          New-Item -ItemType Directory artifacts
+          $hash = (Get-FileHash -Algorithm SHA256 $file.FullName).Hash.ToLowerInvariant()
+          "$hash  $($file.Name)" | Set-Content artifacts/SHA256SUMS -Encoding ascii
+          Move-Item $file.FullName artifacts/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: chippy3-win-x64
+          path: artifacts/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3

@@ -53,25 +53,28 @@ The wrapper confines Electron to the disposable home seeded by the smoke test. S
 
 ## Windows x64 from a Mac
 
-Use the bundled `windows.yml` as a **temporary** GitHub Actions workflow. It only builds and uploads a three-day artifact, with no release credentials. Tell the user about the temporary branch. Don't merge it. Starting from a clean sibling worktree at `$sha`:
+Every Windows installer must support both native Windows and WSL, including recovery builds. Use the [shared Windows workflow](../../../.github/workflows/chippy3-windows-build.yml). Never fall back to a native-only installer. Tell the user about the temporary branch. Don't merge it. Starting from a clean sibling worktree at `$sha`:
 
 ```bash
 set -euo pipefail
 branch="build/chippy3-windows-v$version"
 git switch -c "$branch" "$sha"
 file=.github/workflows/chippy3-windows-build.yml
-test ! -e "$file"
-cp "$skill/windows.yml" "$file"
+cp "$skill/../../../$file" "$file"
 git add -- "$file"
-git commit -m "build: package Chippy3 $version on Windows x64" -- "$file"
+# An empty commit is intentional when the release already has this workflow.
+git commit --allow-empty -m "build: package Chippy3 $version for Windows with WSL"
 test "$(git rev-parse HEAD~1)" = "$sha"
-test "$(git diff --name-only "$sha" HEAD)" = "$file"
+git diff --quiet "$sha" HEAD -- . ":(exclude)$file"
+cmp "$skill/../../../$file" "$file"
 vp run check:changed "$sha"
 build=$(git rev-parse HEAD)
 git push --force-with-lease="refs/heads/$branch:" origin "HEAD:refs/heads/$branch"
 ```
 
-The empty lease requires a **new** remote branch. The workflow builds its single commit's parent. It omits the optional bytecode cache to stay within the 80-file limit, installs the EXE silently and runs the native and server bundle checks on that installation. Find the run matching `$build`, branch and workflow path with `gh run list -R cecticles/Chippy-t3 --commit "$build"`. Require success. Never use an artifact from another run. Download with `gh run download "$run" -R cecticles/Chippy-t3 -n chippy3-win-x64 -D "$win"` into an empty directory. Require just `Chippy3-$version-x64.exe` and `SHA256SUMS`. Compare the EXE's SHA-256 to the single expected filename and digest in that file (allow CRLF). This native Windows installer is unsigned, without WSL or automatic updates.
+The empty lease requires a **new** remote branch. Both jobs build the temporary commit's parent. Require the Linux x64 archive to pass its server launch test and the installed EXE's `wsl-runtime.tar.gz` and checksum to match that archive. The Windows job also verifies the native runtime. These checks do not boot a WSL distro.
+
+Find the run matching `$build`, branch and workflow path with `gh run list -R cecticles/Chippy-t3 --commit "$build"`. Require success. Never use an artifact from another run. Download with `gh run download "$run" -R cecticles/Chippy-t3 -n chippy3-win-x64 -D "$win"` into an empty directory. Require just `Chippy3-$version-x64.exe` and `SHA256SUMS`. Compare the EXE's SHA-256 to the single expected filename and digest in that file (allow CRLF). Mention native Windows and the bundled WSL server in the notes. The installer is unsigned, without automatic updates.
 
 ## Release and verify
 

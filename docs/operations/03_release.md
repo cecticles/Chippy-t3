@@ -1,10 +1,14 @@
 # Release Runbook
 
-## Chippy3 for Apple Silicon
+## Chippy3 for macOS and Windows
 
-In `cecticles/Chippy-t3`, open **Actions → Chippy3 macOS release → Run workflow**, select `main`, and supply an unused stable version such as `0.1.17`. Alternatively, push a tag such as `v0.1.17` on the commit to build. Use one trigger per version. The [workflow](../../.github/workflows/chippy3-release.yml) builds the selected commit, mounts the DMG, checks the app identity and opens a sample thread. It creates a **draft** in the same repository. Review the files and notes in Releases before publishing.
+In `cecticles/Chippy-t3`, open **Actions → Chippy3 desktop release → Run workflow**, select `main`, and supply an unused stable version such as `0.1.18`. Alternatively, push a tag such as `v0.1.18` on the commit to build. Use one trigger per version. Merging into `main` alone does not start a release.
 
-By default, drafts contain an ad hoc signed DMG and ZIP for testing plus `SHA256SUMS`. For public distribution, register `com.cecticles.chippy3` with Apple and configure signing in **Settings → Secrets and variables → Actions**.
+The [workflow](../../.github/workflows/chippy3-release.yml) builds the same commit for both platforms in parallel. It opens a sample thread on macOS and checks the Windows package and installer identity. Only after both builds pass does it create one **draft** with the Apple Silicon DMG and ZIP, Windows x64 EXE and a shared `SHA256SUMS`. Review the files and notes in Releases before publishing.
+
+The Windows installer supports native Windows and WSL. The Windows workflow builds and launches the Linux x64 server, then checks the installed archive and its checksum against the tested build. The installer is unsigned, so SmartScreen may warn on download or launch. It does not ship automatic updates.
+
+Mac builds are ad hoc signed by default. For public distribution, register `com.cecticles.chippy3` with Apple and configure signing in **Settings → Secrets and variables → Actions**.
 
 - Set repository secrets `CSC_LINK` (base64 Developer ID Application P12), `CSC_KEY_PASSWORD`, `APPLE_API_KEY` (raw P8), `APPLE_API_KEY_ID`, `APPLE_API_ISSUER` and `MACOS_PROVISIONING_PROFILE` (base64 Developer ID profile for the Chippy3 identifier with Associated Domains).
 - Set repository variables `APPLE_TEAM_ID` and either `T3CODE_CLERK_PASSKEY_RP_DOMAINS` (comma-separated domains) or `T3CODE_CLERK_PUBLISHABLE_KEY` for your own app. Set `CHIPPY3_SIGN_MACOS` to `true` to require signing and notarization.

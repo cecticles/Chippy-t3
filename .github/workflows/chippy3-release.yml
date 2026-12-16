@@ -1,10 +1,10 @@
-name: Chippy3 macOS release
+name: Chippy3 desktop release
 
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: Version from main, without the v prefix (for example 0.1.17)
+        description: Version to build from main, without the v prefix (for example 0.1.18)
         required: true
         type: string
   push:
@@ -19,13 +19,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
+  prepare:
     if: github.repository == 'cecticles/Chippy-t3' && (github.event_name == 'push' || github.ref == 'refs/heads/main')
-    runs-on: macos-26
-    timeout-minutes: 60
+    runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
-      signed: ${{ steps.package.outputs.signed }}
     steps:
       - name: Validate release version
         id: version
@@ -34,11 +32,20 @@ jobs:
         run: |
           version="${INPUT_VERSION:-${GITHUB_REF_NAME#v}}"
           if [[ ! "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-            echo "::error::Use a stable version such as 0.1.17"
+            echo "::error::Use a stable version such as 0.1.18"
             exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
+  macos:
+    needs: prepare
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+    outputs:
+      signed: ${{ steps.package.outputs.signed }}
+    steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
@@ -53,7 +60,6 @@ jobs:
       - name: Package Chippy3 for Apple Silicon
         id: package
         env:
-          VERSION: ${{ steps.version.outputs.version }}
           SIGN: ${{ vars.CHIPPY3_SIGN_MACOS == 'true' }}
           CSC_LINK: ${{ secrets.CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
@@ -82,7 +88,6 @@ jobs:
 
       - name: Launch the packaged app and verify its identity
         env:
-          VERSION: ${{ steps.version.outputs.version }}
           SIGNED: ${{ steps.package.outputs.signed }}
         run: |
           base="Chippy3-$VERSION-arm64"
@@ -104,7 +109,7 @@ jobs:
             files+=("$base.dmg.blockmap" "$base.zip.blockmap" latest-mac.yml)
           fi
           mkdir ../artifacts
-          shasum -a 256 "${files[@]}" > ../artifacts/SHA256SUMS
+          shasum -a 256 "${files[@]}" > ../artifacts/mac.sha256
           cp "${files[@]}" ../artifacts/
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -115,24 +120,34 @@ jobs:
           compression-level: 0
           retention-days: 7
 
+  windows:
+    needs: prepare
+    uses: ./.github/workflows/chippy3-windows-build.yml
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+
   draft:
-    needs: build
+    needs: [prepare, macos, windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: chippy3-mac-arm64
+          pattern: chippy3-*
+          merge-multiple: true
           path: artifacts
       - name: Draft the release for review
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          VERSION: ${{ needs.build.outputs.version }}
-          SIGNED: ${{ needs.build.outputs.signed }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          MAC_SIGNED: ${{ needs.macos.outputs.signed }}
         run: |
           cd artifacts
+          test -s mac.sha256 && test -s SHA256SUMS || exit 1
+          tr -d '\r' < SHA256SUMS >> mac.sha256
+          mv mac.sha256 SHA256SUMS
           sha256sum -c SHA256SUMS
           tag="v$VERSION"
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
@@ -144,8 +159,8 @@ jobs:
           else
             test "$(gh api "repos/$GH_REPO/commits/$tag" --jq .sha)" = "$GITHUB_SHA"
           fi
-          notes="Chippy3 $VERSION for macOS on Apple Silicon."
-          if [[ "$SIGNED" != true ]]; then
-            notes="$notes This test build is ad hoc signed and has no Apple notarization or automatic updates."
+          notes="Chippy3 $VERSION for macOS (Apple Silicon) and Windows (x64). Windows supports both native and WSL backends. The installer is unsigned and does not include automatic updates."
+          if [[ "$MAC_SIGNED" != true ]]; then
+            notes="$notes The Mac build is ad hoc signed and has no Apple notarization or automatic updates."
           fi
           gh release create "$tag" --target "$GITHUB_SHA" --draft --title "Chippy3 $VERSION" --notes "$notes" ./*
