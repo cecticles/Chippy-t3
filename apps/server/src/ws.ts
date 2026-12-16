@@ -168,6 +168,7 @@ import * as ThreadLaunchService from "./orchestration-v2/ThreadLaunchService.ts"
 import * as ThreadMessageIntake from "./orchestration-v2/ThreadMessageIntake.ts";
 import * as DocumentText from "./provider/DocumentText.ts";
 import * as ScheduledTasks from "./scheduledTasks/ScheduledTaskService.ts";
+import * as Spine from "./spine/Spine.ts";
 import * as Workflows from "./workflows/Workflows.ts";
 import * as WorkflowRuntime from "./workflows/WorkflowRuntime.ts";
 import * as SecretRequests from "./secrets/SecretRequests.ts";
@@ -1499,21 +1500,24 @@ const enrichProjectShells = Effect.fn("ws.orchestrationV2.enrichProjectShells")(
 );
 
 export const subscribeOrchestrationV2Thread = Effect.fn("ws.orchestrationV2.subscribeThread")(
-  function* (input: {
-    readonly threadId: ThreadId;
-    readonly afterSequence?: number;
-    readonly requestCompletionMarker?: boolean;
-    readonly acceptBoundedSnapshot?: boolean;
-    readonly acceptDeferredWork?: boolean;
-    readonly acceptDeferredTurns?: boolean;
-    readonly acceptCompactTurnItems?: boolean;
-    readonly acceptDedupedBodies?: boolean;
-    readonly acceptCompactIds?: boolean;
-    readonly acceptTextDeltas?: boolean;
-    readonly acceptCompactItemBodies?: boolean;
-    readonly acceptPrunedOffWindowMessages?: boolean;
-    readonly acceptHistoryGap?: boolean;
-  }) {
+  function* (
+    input: {
+      readonly threadId: ThreadId;
+      readonly afterSequence?: number;
+      readonly requestCompletionMarker?: boolean;
+      readonly acceptBoundedSnapshot?: boolean;
+      readonly acceptDeferredWork?: boolean;
+      readonly acceptDeferredTurns?: boolean;
+      readonly acceptCompactTurnItems?: boolean;
+      readonly acceptDedupedBodies?: boolean;
+      readonly acceptCompactIds?: boolean;
+      readonly acceptTextDeltas?: boolean;
+      readonly acceptCompactItemBodies?: boolean;
+      readonly acceptPrunedOffWindowMessages?: boolean;
+      readonly acceptHistoryGap?: boolean;
+    },
+    preloadAdapter?: ProviderRegistry.ProviderRegistry["Service"]["preloadAdapter"],
+  ) {
     const threadManagement = yield* ThreadManagementService.ThreadManagementService;
     const dedupeBodies = input.acceptDedupedBodies === true;
     const textDeltas = input.acceptTextDeltas === true;
@@ -1632,6 +1636,8 @@ export const subscribeOrchestrationV2Thread = Effect.fn("ws.orchestrationV2.subs
             }),
         ),
       );
+      if (preloadAdapter)
+        yield* preloadAdapter(snapshot.projection.thread.modelSelection.instanceId);
       const { snapshotSequence } = snapshot;
       const snapshotItem = useBoundedSnapshot
         ? buildBoundedThreadStreamSnapshot({
@@ -2966,6 +2972,7 @@ export const layerOrchestrationReadWsRpc = OrchestrationReadWsRpcGroup.toLayer(
     const threadManagement = yield* ThreadManagementService.ThreadManagementService;
     const applicationEvents = yield* OrchestrationEventStore.OrchestrationEventStore;
     const threadViewers = yield* ThreadViewers.ThreadViewers;
+    const providers = yield* ProviderRegistry.ProviderRegistry;
     const commandOutputHub = yield* CommandOutputHub.CommandOutputHub;
     // Rows the shell can omit, read with the same snapshot sequence the shell uses.
     const readOmittableShellRows = Effect.fn("ws.orchestrationV2.readOmittableShellRows")(
@@ -3112,7 +3119,7 @@ export const layerOrchestrationReadWsRpc = OrchestrationReadWsRpcGroup.toLayer(
         Stream.unwrap(
           Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
             Effect.andThen(threadViewers.view(input.threadId)),
-            Effect.andThen(subscribeOrchestrationV2Thread(input)),
+            Effect.andThen(subscribeOrchestrationV2Thread(input, providers.preloadAdapter)),
           ),
         ),
       [ORCHESTRATION_V2_WS_METHODS.subscribeCommandOutput]: (input) =>
@@ -3308,6 +3315,7 @@ const layerWsRpc = (
   clientAnalyticsProps: Readonly<Record<string, unknown>>,
   serverBrowser: ServerBrowser.ServerBrowser["Service"],
   reportProfiles: ServerBrowser.ProfileReporter,
+  spine: Spine.Spine["Service"],
   settingsClient: ServerSettings.SettingsClient,
   /** Set for a socket from this machine or over Tailscale: its uploads may pass the usual cap. */
   directFileAttachments?: ExecutionEnvironmentCapabilities["fileAttachments"],
@@ -3904,6 +3912,8 @@ const layerWsRpc = (
             ),
           [ORCHESTRATION_V2_WS_METHODS.subscribePromptSuggestion]: (input) =>
             providerSessionManager.subscribePromptSuggestion(input.threadId),
+          [WS_METHODS.spineQuery]: spine.request,
+          [WS_METHODS.spineCommand]: spine.request,
           [WS_METHODS.workflowsSubscribe]: (input) =>
             input.changes === true ? workflows.watch : Workflows.wholeLists(workflows.watch),
           [WS_METHODS.workflowsCounts]: (_input) => workflows.counts,
@@ -4118,7 +4128,7 @@ const layerWsRpc = (
           [WS_METHODS.mcpAppsReadResource]: (input) => mcpAppRequests.readResource(input),
           [WS_METHODS.providerMcpSignInStart]: (input) => mcpSignIn.start(input),
           [WS_METHODS.providerMcpSignInComplete]: (input) => mcpSignIn.complete(input),
-          [WS_METHODS.mcpGatewayServers]: () => mcpSignIn.gatewayServers,
+          [WS_METHODS.mcpGatewayServers]: (input) => mcpSignIn.gatewayServers(input),
           [WS_METHODS.mcpServerIcons]: () => mcpSignIn.serverIcons,
           [WS_METHODS.mcpGatewaySignInStart]: (input) => mcpSignIn.gatewaySignInStart(input),
           [WS_METHODS.mcpGatewaySignInComplete]: (input) => mcpSignIn.gatewaySignInComplete(input),
@@ -4550,7 +4560,7 @@ const layerWsRpc = (
               Effect.ensuring(
                 repositoryIdentityResolver
                   .resolve(input.cwd, { refresh: true })
-                  .pipe(Effect.andThen(refreshStatusForCwd(input.cwd))),
+                  .pipe(Effect.ignore, Effect.andThen(refreshStatusForCwd(input.cwd))),
               ),
             ),
           [WS_METHODS.projectsSearchEntries]: (input) =>
@@ -5121,6 +5131,7 @@ export const makeWsRoute = <E, R>(
 export const layer = Layer.unwrap(
   Effect.gen(function* () {
     const serverBrowser = yield* ServerBrowser.ServerBrowser;
+    const spine = yield* Spine.Spine;
     const serverSelfUpdate = yield* ServerSelfUpdate.ServerSelfUpdate;
     const providerMaintenanceRunner = yield* ProviderMaintenanceRunner.ProviderMaintenanceRunner;
     const npmRelease = yield* NpmRelease.NpmRelease;
@@ -5147,6 +5158,7 @@ export const layer = Layer.unwrap(
                   connection.clientAnalyticsProps,
                   serverBrowser,
                   reportProfiles,
+                  spine,
                   connection.settingsClient,
                   connection.directFileAttachments,
                 ),

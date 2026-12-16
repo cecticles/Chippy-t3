@@ -201,7 +201,9 @@ function resolveMacBundleInfoPlistStrings(executableName) {
     CFBundleExecutable: executableName,
     CFBundleIconFile: "icon.icns",
     NSScreenCaptureUsageDescription:
-      "Chippy3 captures the active window when you use the snapshot shortcut.",
+      "Chippy3 uses screen access for window snapshots and to start chat minimap audio sync. Sync stops video immediately.",
+    NSAudioCaptureUsageDescription:
+      "The chat minimap reacts to system audio, including calls and alerts. Audio stays on this Mac and is never saved.",
     NSDocumentsFolderUsageDescription: "Chippy3 reads project files you open in the desktop app.",
   };
 }

@@ -863,10 +863,21 @@ function SidebarGroup({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
-function SidebarMenu({ className, ...props }: React.ComponentProps<"ul">) {
+function SidebarMenu({
+  className,
+  layout = "list",
+  ...props
+}: React.ComponentProps<"ul"> & { layout?: "list" | "footer" }) {
   return (
     <ul
-      className={cn("flex w-full min-w-0 flex-col gap-1", className)}
+      className={cn(
+        "flex w-full min-w-0 gap-1",
+        layout === "footer"
+          ? // Leave room for undo, updates and host warnings in narrow sidebars.
+            "items-center @max-[14.5rem]:gap-0 @max-[17rem]:has-[[data-host-pressure]]:gap-0 [&_[data-size=icon]]:max-w-full"
+          : "flex-col",
+        className,
+      )}
       data-sidebar="menu"
       data-slot="sidebar-menu"
       {...props}

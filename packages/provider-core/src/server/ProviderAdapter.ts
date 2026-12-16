@@ -574,6 +574,8 @@ export const ProviderAdapterError = Schema.Union([
 export type ProviderAdapterError = typeof ProviderAdapterError.Type;
 
 export interface ProviderAdapterOpenSessionInput {
+  /** Host-supplied variables for tools in this thread, never for a shared provider process. */
+  readonly threadEnvironment?: Readonly<Record<string, string>>;
   readonly threadId: ThreadId;
   readonly providerSessionId: ProviderSessionId;
   readonly modelSelection: ModelSelection;
@@ -1033,6 +1035,8 @@ export class ProviderAdapter extends Context.Service<
     readonly retired?: Effect.Effect<void>;
     /** The running process loads helpers from the installation that an update replaces. */
     readonly requiresInstallationWhileRunning?: boolean;
+    /** Start importing code in the background without constructing a session or running the CLI. */
+    readonly preload?: Effect.Effect<void>;
     /** Captured before opening each shared runtime. */
     readonly viewedIdlePolicy?: () => ViewedIdlePolicy;
     readonly getCapabilities: () => Effect.Effect<

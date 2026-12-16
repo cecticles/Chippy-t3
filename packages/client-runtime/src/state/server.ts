@@ -9,6 +9,7 @@ import {
 import {
   type DesktopUpdateChannel,
   type EnvironmentId,
+  type ProjectId,
   type ProviderInstanceId,
   SERVER_SETTINGS_DEFAULTS_DIGEST,
   type ServerConfig,
@@ -1837,6 +1838,16 @@ export function createServerEnvironmentAtoms<R, E>(
       };
     }).pipe(Atom.withEquality(sameData)),
   );
+  /** A project's own servers on top: an agent can add or remove one while Settings shows them. */
+  const projectMcpGatewayInputs = Atom.family((key: string) => {
+    const [environmentId, projectId] = JSON.parse(key) as [EnvironmentId, ProjectId];
+    return Atom.make((get) => ({
+      environment: get(mcpGatewayInputs(environmentId)),
+      mcpServers:
+        get(settingsValueAtom(environmentId))?.projectSettingsOverrides[projectId]?.mcpServers ??
+        null,
+    })).pipe(Atom.withEquality(sameData));
+  });
   // Only which servers sit at which addresses, and sign-ins, change an icon; other settings don't.
   const mcpServerIconInputs = Atom.family((environmentId: EnvironmentId) =>
     Atom.make((get) => {
@@ -1992,6 +2003,32 @@ export function createServerEnvironmentAtoms<R, E>(
     },
   });
 
+  const spineLibrary = createEnvironmentRpcQueryAtomFamily(runtime, {
+    label: "environment-data:server:spine:library",
+    tag: WS_METHODS.spineQuery,
+    idleTtlMs: 0,
+  });
+  const spineActivity = createEnvironmentRpcQueryAtomFamily(runtime, {
+    label: "environment-data:server:spine:activity",
+    tag: WS_METHODS.spineQuery,
+    idleTtlMs: 0,
+    refreshIntervalMs: 30_000,
+    isFinal: (value) =>
+      typeof value === "object" && value !== null && "state" in value && value.state === "off",
+  });
+  const spineLive = createEnvironmentRpcQueryAtomFamily(runtime, {
+    label: "environment-data:server:spine:live",
+    tag: WS_METHODS.spineQuery,
+    idleTtlMs: 0,
+    refreshIntervalMs: 4_000,
+    isFinal: (value) =>
+      typeof value === "object" &&
+      value !== null &&
+      (("state" in value && value.state === "off") ||
+        ("status" in value &&
+          (value.status === "done" || value.status === "stopped" || value.status === "failed"))),
+  });
+
   // Read when an item's view opens: the live list holds only the newest runs of every subject.
   const workflowRunsAbout = createEnvironmentRpcQueryAtomFamily(runtime, {
     label: "environment-data:server:workflows:about",
@@ -2056,11 +2093,14 @@ export function createServerEnvironmentAtoms<R, E>(
       tag: WS_METHODS.toolsList,
       refreshTrigger: ({ environmentId }) => toolsListInputs(environmentId),
     }),
-    /** The environment's MCP servers as the Labs gateway sees them, sign-in state included. */
+    /** The environment's MCP servers, or a project's own, as the Labs gateway sees them. */
     mcpGatewayServers: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:server:mcp-gateway-servers",
       tag: WS_METHODS.mcpGatewayServers,
-      refreshTrigger: ({ environmentId }) => mcpGatewayInputs(environmentId),
+      refreshTrigger: ({ environmentId, input }) =>
+        input.projectId === undefined
+          ? mcpGatewayInputs(environmentId)
+          : projectMcpGatewayInputs(JSON.stringify([environmentId, input.projectId])),
     }),
     /**
      * Each server's icon by name, fetched once per environment and shared by every transcript row
@@ -2227,6 +2267,16 @@ export function createServerEnvironmentAtoms<R, E>(
     scheduledTaskWebhookDelivery: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:server:scheduled-task:webhook-delivery",
       tag: WS_METHODS.scheduledTasksGetWebhookDelivery,
+    }),
+    spineQuery: (target: Parameters<typeof spineLive>[0]) =>
+      target.input.action === "activity"
+        ? spineActivity(target)
+        : target.input.action === "workflows" || target.input.action === "stages"
+          ? spineLibrary(target)
+          : spineLive(target),
+    spineCommand: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:spine:command",
+      tag: WS_METHODS.spineCommand,
     }),
     workflowsLive,
     workflowsLiveAcross,

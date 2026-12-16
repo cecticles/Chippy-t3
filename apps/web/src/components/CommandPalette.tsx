@@ -2070,6 +2070,24 @@ function OpenCommandPaletteDialog(props: {
     },
   });
 
+  actionItems.push({
+    kind: "action",
+    value: "action:spine",
+    searchTerms: ["spine", "workflows", "runs", "automation"],
+    title: gt`Open Spine`,
+    icon: <WorkflowIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      await navigate({
+        to: "/workflows",
+        search: {
+          spine: true,
+          env: currentProjectEnvironmentId ?? undefined,
+          spineProject: currentProjectId ?? undefined,
+        },
+      });
+    },
+  });
+
   if (workflowsReachable) {
     actionItems.push({
       kind: "action",
