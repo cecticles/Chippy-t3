@@ -26,6 +26,9 @@ const isInfo = Schema.is(
   }),
 );
 const isHealthy = Schema.is(Schema.Struct({ ok: Schema.Literal(true), proof: Schema.String }));
+const isInvalidWorkflow = Schema.is(
+  Schema.Struct({ valid: Schema.Literal(false), errors: Schema.Array(Schema.Json) }),
+);
 const isRefusal = Schema.is(Schema.Struct({ message: Schema.String }));
 
 export class Spine extends Context.Service<
@@ -41,7 +44,7 @@ const make = Effect.gen(function* () {
   if (!folder) {
     return Spine.of({
       request: Effect.fn("Spine.request")(function* (input: SpineRequest) {
-        if (input.action === "status") return { state: "off" };
+        if (input.action === "status" || input.action === "activity") return { state: "off" };
         return yield* new SpineError({
           message: "Set T3CODE_SPINE_DIR on the server to enable Spine.",
         });
@@ -208,8 +211,9 @@ const make = Effect.gen(function* () {
     const { response, secret } = yield* call(undefined);
     const { status, json } = response.status === 401 ? (yield* call(secret)).response : response;
     if (status >= 200 && status < 300) return json;
+    if (route === "workflows/validate" && status === 422 && isInvalidWorkflow(json)) return json;
     const message =
-      status === 422 && isRefusal(json)
+      (status === 422 || status === 409 || status === 404) && isRefusal(json)
         ? json.message.slice(0, 512)
         : status === 401
           ? "Spine refused the T3 credential. Check which instance is running."
@@ -264,6 +268,15 @@ const make = Effect.gen(function* () {
     }
     const run = "runId" in input ? `runs/${encodeURIComponent(input.runId)}` : "";
     switch (input.action) {
+      case "activity": {
+        const state = yield* health();
+        if (state !== "running") return { state };
+        const summaries = yield* api("GET", "runs?status=active");
+        if (!Array.isArray(summaries) || summaries.length === 0)
+          return { state, active: 0, gates: 0 };
+        const gates = yield* api("GET", "gates");
+        return { state, active: summaries.length, gates: Array.isArray(gates) ? gates.length : 0 };
+      }
       case "status":
         return yield* status();
       case "start":

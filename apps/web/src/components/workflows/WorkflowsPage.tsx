@@ -48,6 +48,9 @@ const SpinePage = lazy(() => import("../spine/SpinePage"));
 
 export interface WorkflowsSearch extends WorkflowPaneState {
   readonly spine?: true;
+  readonly spineProject?: string | undefined;
+  readonly gate?: string | undefined;
+  readonly spineItem?: string | undefined;
   readonly env?: string | undefined;
   readonly run?: string | undefined;
   /** Show the definition files instead of the runs: all of them, or `file` in the editor. */

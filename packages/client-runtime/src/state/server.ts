@@ -1997,6 +1997,14 @@ export function createServerEnvironmentAtoms<R, E>(
     tag: WS_METHODS.spineQuery,
     idleTtlMs: 0,
   });
+  const spineActivity = createEnvironmentRpcQueryAtomFamily(runtime, {
+    label: "environment-data:server:spine:activity",
+    tag: WS_METHODS.spineQuery,
+    idleTtlMs: 0,
+    refreshIntervalMs: 30_000,
+    isFinal: (value) =>
+      typeof value === "object" && value !== null && "state" in value && value.state === "off",
+  });
   const spineLive = createEnvironmentRpcQueryAtomFamily(runtime, {
     label: "environment-data:server:spine:live",
     tag: WS_METHODS.spineQuery,
@@ -2247,9 +2255,11 @@ export function createServerEnvironmentAtoms<R, E>(
       tag: WS_METHODS.scheduledTasksGetWebhookDelivery,
     }),
     spineQuery: (target: Parameters<typeof spineLive>[0]) =>
-      target.input.action === "workflows" || target.input.action === "stages"
-        ? spineLibrary(target)
-        : spineLive(target),
+      target.input.action === "activity"
+        ? spineActivity(target)
+        : target.input.action === "workflows" || target.input.action === "stages"
+          ? spineLibrary(target)
+          : spineLive(target),
     spineCommand: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:spine:command",
       tag: WS_METHODS.spineCommand,

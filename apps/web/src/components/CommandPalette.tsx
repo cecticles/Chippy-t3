@@ -2079,7 +2079,11 @@ function OpenCommandPaletteDialog(props: {
     run: async () => {
       await navigate({
         to: "/workflows",
-        search: { spine: true, env: currentProjectEnvironmentId ?? undefined },
+        search: {
+          spine: true,
+          env: currentProjectEnvironmentId ?? undefined,
+          spineProject: currentProjectId ?? undefined,
+        },
       });
     },
   });

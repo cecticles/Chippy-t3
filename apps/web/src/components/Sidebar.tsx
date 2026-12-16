@@ -4336,6 +4336,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       <SidebarChromeFooter
         isElectron={isElectron}
         environmentId={routeThreadRef?.environmentId ?? routeDraftThread?.environmentId}
+        projectId={newThreadContext.activeThread?.projectId ?? routeDraftThread?.projectId}
       />
     </SidebarFolderDrop>
   );

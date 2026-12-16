@@ -57,6 +57,17 @@ it.effect("rotates a rejected credential once and starts a run only in the selec
           Response.json({ spineVersion: "1", apiVersion: "v1", capabilities: ["t3-agents"] }),
         );
       }
+      if (url.pathname === "/api/v1/workflows/validate")
+        return respond(
+          Response.json(
+            { valid: false, errors: [{ stepId: "build", message: "Missing branch" }] },
+            { status: 422 },
+          ),
+        );
+      if (url.pathname === "/api/v1/runs" && url.search === "?status=active")
+        return respond(Response.json([{ runId: "r" }]));
+      if (url.pathname === "/api/v1/gates")
+        return respond(Response.json([{ question: "Private" }]));
       if (url.pathname === "/api/v1/workflows/w") return respond(Response.json({ steps: [] }));
       assert.equal(url.pathname, "/api/v1/runs");
       if (request.body._tag === "Uint8Array")
@@ -106,6 +117,15 @@ it.effect("rotates a rejected credential once and starts a run only in the selec
         { concurrency: "unbounded" },
       );
       assert.equal(issued, 1);
+      assert.deepEqual(yield* spine.request({ action: "validateWorkflow", workflow: {} }), {
+        valid: false,
+        errors: [{ stepId: "build", message: "Missing branch" }],
+      });
+      assert.deepEqual(yield* spine.request({ action: "activity" }), {
+        state: "running",
+        active: 1,
+        gates: 1,
+      });
       const request = spine.request({
         action: "startRun",
         projectId: ProjectId.make("p"),

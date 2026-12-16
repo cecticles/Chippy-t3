@@ -5,7 +5,9 @@ const id = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}
 const itemId = TrimmedNonEmptyString.check(Schema.isPattern(/^(?!\.{1,2}$)[^/\\]+$/));
 
 export const SpineQuery = Schema.Union([
-  Schema.Struct({ action: Schema.Literals(["status", "workflows", "stages", "runs", "gates"]) }),
+  Schema.Struct({
+    action: Schema.Literals(["activity", "status", "workflows", "stages", "runs", "gates"]),
+  }),
   Schema.Struct({ action: Schema.Literal("run"), runId: id }),
 ]);
 export type SpineQuery = typeof SpineQuery.Type;

@@ -31,7 +31,14 @@ export const Route = createFileRoute("/_chat/workflows")({
     // Always set so a number or blank in the URL cannot fall through from the unvalidated search.
     env: sliceParam(raw.env),
     run: sliceParam(raw.run),
-    ...(raw.spine === true || raw.spine === "true" ? { spine: true } : {}),
+    ...(raw.spine === true || raw.spine === "true"
+      ? {
+          spine: true,
+          spineProject: sliceParam(raw.spineProject),
+          gate: sliceParam(raw.gate),
+          spineItem: sliceParam(raw.spineItem),
+        }
+      : {}),
     ...readWorkflowPane(raw.pane, raw.tab),
     ...(raw.view === "queue" ? { view: "queue" as const } : {}),
     ...(raw.view === "queue" && raw.detail === "run" ? { detail: "run" as const } : {}),
