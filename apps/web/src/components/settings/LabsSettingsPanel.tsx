@@ -323,6 +323,7 @@ function GuestLinksRow() {
 }
 
 function WorkflowsRow() {
+  const { scope } = useSettingsScope();
   const searchableSetting = useSearchableSetting();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
@@ -341,7 +342,20 @@ function WorkflowsRow() {
           aria-label={gt`Workflows`}
         />
       }
-    />
+    >
+      {(scope.kind === "all" || scope.kind === "environment") && (
+        <Link
+          to="/workflows"
+          search={{
+            spine: true,
+            env: scope.kind === "environment" ? scope.environmentId : undefined,
+          }}
+          className="text-sm underline underline-offset-2"
+        >
+          {gt`Open Spine`}
+        </Link>
+      )}
+    </SettingsRow>
   );
 }
 

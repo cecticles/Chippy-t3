@@ -574,6 +574,8 @@ export const ProviderAdapterError = Schema.Union([
 export type ProviderAdapterError = typeof ProviderAdapterError.Type;
 
 export interface ProviderAdapterOpenSessionInput {
+  /** Host-supplied variables for tools in this thread, never for a shared provider process. */
+  readonly threadEnvironment?: Readonly<Record<string, string>>;
   readonly threadId: ThreadId;
   readonly providerSessionId: ProviderSessionId;
   readonly modelSelection: ModelSelection;

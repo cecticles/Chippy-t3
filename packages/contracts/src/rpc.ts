@@ -61,6 +61,7 @@ import {
   TrimmedNonEmptyString,
   TurnItemId,
 } from "./baseSchemas.ts";
+import { SpineCommand, SpineError, SpineQuery } from "./spine.ts";
 import { SecretSourceCheckResult } from "./settingsSecretValue.ts";
 import { SecretReference } from "./secretReference.ts";
 import {
@@ -695,6 +696,8 @@ export const WS_METHODS = {
   serverGetUsageSummary: "server.getUsageSummary",
   serverRefreshUsageRates: "server.refreshUsageRates",
 
+  spineQuery: "spine.query",
+  spineCommand: "spine.command",
   workflowsSubscribe: "workflows.subscribe",
   workflowsCounts: "workflows.counts",
   workflowsGet: "workflows.get",
@@ -2574,6 +2577,18 @@ const WsSubscribeServerLifecycleRpc = Rpc.make(WS_METHODS.subscribeServerLifecyc
   stream: true,
 });
 
+const WsSpineQueryRpc = Rpc.make(WS_METHODS.spineQuery, {
+  payload: SpineQuery,
+  success: Schema.Json,
+  error: Schema.Union([SpineError, EnvironmentAuthorizationError]),
+});
+
+const WsSpineCommandRpc = Rpc.make(WS_METHODS.spineCommand, {
+  payload: SpineCommand,
+  success: Schema.Json,
+  error: Schema.Union([SpineError, EnvironmentAuthorizationError]),
+});
+
 const WsWorkflowsSubscribeRpc = Rpc.make(WS_METHODS.workflowsSubscribe, {
   payload: WorkflowRunsSubscribeInput,
   success: WorkflowRunsUpdate,
@@ -2835,6 +2850,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerGetUsageSummaryRpc,
   WsServerRefreshUsageRatesRpc,
   WsServerSignalProcessRpc,
+  WsSpineQueryRpc,
+  WsSpineCommandRpc,
   WsWorkflowsSubscribeRpc,
   WsWorkflowsCountsRpc,
   WsWorkflowsGetRpc,

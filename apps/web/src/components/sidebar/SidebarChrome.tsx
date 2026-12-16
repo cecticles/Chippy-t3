@@ -1,9 +1,16 @@
-import { ArrowLeftIcon, ArrowRightIcon, ChartNoAxesColumnIcon, SettingsIcon } from "lucide-react";
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  ChartNoAxesColumnIcon,
+  SettingsIcon,
+  WorkflowIcon,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { T, useGT } from "gt-react";
 import { memo } from "react";
-import { Link, useLocation, useNavigate } from "@tanstack/react-router";
+import { Link, useLocation, useMatches, useNavigate } from "@tanstack/react-router";
 
+import { EnvironmentId } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { useEnvironmentIdentificationMode } from "../../hooks/useSettings";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
@@ -14,9 +21,15 @@ import {
   type HistoryDirection,
 } from "../../navigationHistory";
 import { hasMcpFailuresAtom } from "../../state/presentation";
-import { primaryServerKeybindingsAtom } from "../../state/server";
+import { useEnvironmentQuery } from "../../state/query";
+import * as Schema from "effect/Schema";
+import { primaryServerKeybindingsAtom, serverEnvironment } from "../../state/server";
 import { cn } from "../../lib/utils";
-import { useIssuesSupported, usePullRequestsSupported } from "../../state/environments";
+import {
+  usePrimaryEnvironmentId,
+  useIssuesSupported,
+  usePullRequestsSupported,
+} from "../../state/environments";
 import { T3Wordmark } from "../T3Wordmark";
 import {
   resolveEnvironmentIdentificationPillLabel,
@@ -214,7 +227,7 @@ function SidebarUtilityItem({
   onClick: () => void;
 }) {
   return (
-    <SidebarMenuItem className="shrink-0">
+    <SidebarMenuItem className="min-w-6">
       <SharedTooltipTrigger
         render={
           <SidebarMenuButton aria-label={label} onClick={onClick} size="icon">
@@ -227,13 +240,98 @@ function SidebarUtilityItem({
   );
 }
 
-const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
+const isSpineActivity = Schema.is(Schema.Struct({ active: Schema.Number, gates: Schema.Number }));
+function SpineShortcut({
+  environmentId,
+  onClick,
+}: {
+  environmentId: EnvironmentId | undefined;
+  onClick: () => void;
+}) {
+  const gt = useGT();
+  const primary = usePrimaryEnvironmentId();
+  const target = environmentId ?? primary;
+  return target ? (
+    <SpineActivityButton environmentId={target} onClick={onClick} />
+  ) : (
+    <SidebarUtilityItem icon={<WorkflowIcon />} label={gt`Spine`} onClick={onClick} />
+  );
+}
+function SpineActivityButton({
+  environmentId,
+  onClick,
+}: {
+  environmentId: EnvironmentId;
+  onClick: () => void;
+}) {
+  const gt = useGT();
+  const permitted = useAtomValue(serverEnvironment.spineCommand.permissionAtom(environmentId));
+  const query = useEnvironmentQuery(
+    permitted
+      ? serverEnvironment.spineQuery({ environmentId, input: { action: "activity" } })
+      : null,
+  );
+  const status = !query.error && isSpineActivity(query.data) ? query.data : null;
+  const name = [
+    gt`Spine`,
+    status?.active ? gt`Active` + " " + status.active : null,
+    status?.gates ? gt`Needs you` + " " + status.gates : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <SidebarUtilityItem
+      icon={
+        <>
+          <WorkflowIcon />
+          {!!status?.active && (
+            <span
+              aria-hidden="true"
+              className="absolute bottom-0.5 left-0.5 size-1.5 rounded-full bg-info"
+            />
+          )}
+          {!!status?.gates && (
+            <span
+              aria-hidden="true"
+              className="absolute -top-0.5 right-0 rounded-full bg-warning-surface px-1 text-2xs font-semibold text-warning-foreground"
+            >
+              {status.gates}
+            </span>
+          )}
+        </>
+      }
+      label={name}
+      onClick={onClick}
+    />
+  );
+}
+
+const SidebarUtilityMenu = memo(function SidebarUtilityMenu({
+  environmentId,
+  projectId,
+}: {
+  projectId: string | undefined;
+  environmentId: EnvironmentId | undefined;
+}) {
   const navigate = useNavigate();
   const navigateToMainApp = useNavigateToMainApp();
   const gt = useGT();
   const { isMobile, setOpenMobile } = useSidebarMobile();
   const isOnUtilityPage = useLocation({
     select: (location) => isSidebarUtilityPage(location.pathname),
+  });
+  const onSpine = useLocation({
+    select: (location) => location.pathname === "/workflows" && location.search.spine === true,
+  });
+  const utilityEnvironmentId = useMatches({
+    select: (matches) => {
+      const page = matches.at(-1);
+      if (page?.routeId === "/_chat/workflows") return page.search.env;
+      if (page?.routeId === "/_chat/issues") return page.search.selectedEnvironmentId;
+      if (page?.routeId === "/_chat/pull-requests")
+        return page.search.selectedEnvironmentId ?? page.search.environmentId;
+      return undefined;
+    },
   });
   const hasMcpFailures = useAtomValue(hasMcpFailuresAtom);
   const pullRequestsSupported = usePullRequestsSupported();
@@ -261,10 +359,20 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   };
 
   const handleUsageClick = () => {
-    if (isMobile) {
-      setOpenMobile(false);
-    }
+    closeMobileSidebar();
     void navigate({ to: "/usage" });
+  };
+
+  const handleSpineClick = () => {
+    closeMobileSidebar();
+    void navigate({
+      to: "/workflows",
+      search: {
+        spine: true,
+        env: environmentId ?? utilityEnvironmentId,
+        spineProject: environmentId ? projectId : undefined,
+      },
+    });
   };
 
   const handleBackClick = () => {
@@ -273,8 +381,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   };
 
   return (
-    // Keep room for undo and updates at the minimum sidebar width.
-    <SidebarMenu className="flex-row items-center @max-[14.5rem]:has-[[data-host-pressure]]:[&_[data-size=icon]]:max-w-6">
+    <SidebarMenu layout="footer">
       {isOnUtilityPage ? (
         <SidebarMenuItem className="min-w-0 flex-1">
           <SidebarMenuButton onClick={handleBackClick}>
@@ -324,6 +431,15 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
           ) : null}
         </>
       )}
+      {!onSpine && !hiddenEntries.includes("spine") ? (
+        <SpineShortcut
+          environmentId={
+            environmentId ??
+            (utilityEnvironmentId ? EnvironmentId.make(utilityEnvironmentId) : undefined)
+          }
+          onClick={handleSpineClick}
+        />
+      ) : null}
       <SidebarThreadUndoNotice />
       <SidebarUpdatePill />
       <SidebarHostPressureWarning />
@@ -333,8 +449,12 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
 
 export const SidebarChromeFooter = memo(function SidebarChromeFooter({
   isElectron,
+  environmentId,
+  projectId,
 }: {
+  projectId: string | undefined;
   isElectron: boolean;
+  environmentId: EnvironmentId | undefined;
 }) {
   return (
     <SidebarFooter className="@container">
@@ -344,7 +464,7 @@ export const SidebarChromeFooter = memo(function SidebarChromeFooter({
         <SidebarUpdateArchitectureWarning />
       </div>
       <div className={cn(isElectron && "drag-region")}>
-        <SidebarUtilityMenu />
+        <SidebarUtilityMenu environmentId={environmentId} projectId={projectId} />
       </div>
     </SidebarFooter>
   );

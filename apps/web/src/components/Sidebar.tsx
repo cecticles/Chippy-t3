@@ -4333,7 +4333,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           ) : null}
         </SidebarGroup>
       </SidebarContent>
-      <SidebarChromeFooter isElectron={isElectron} />
+      <SidebarChromeFooter
+        isElectron={isElectron}
+        environmentId={routeThreadRef?.environmentId ?? routeDraftThread?.environmentId}
+        projectId={newThreadContext.activeThread?.projectId ?? routeDraftThread?.projectId}
+      />
     </SidebarFolderDrop>
   );
 }
