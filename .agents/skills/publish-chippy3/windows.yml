@@ -1,0 +1,71 @@
+name: Chippy3 manual Windows build
+
+on:
+  push:
+    branches: ["build/chippy3-windows-v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    if: github.repository == 'cecticles/Chippy-t3'
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+      - name: Build the release commit, not the temporary workflow commit
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME#build/chippy3-windows-v}"
+          [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          git switch --detach HEAD~1
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "Source: $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+      - uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1.15.0
+        with:
+          node-version-file: package.json
+          cache: false
+          run-install: false
+      - run: vp install --frozen-lockfile
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: stable
+          targets: x86_64-pc-windows-msvc
+      - name: Package Windows x64
+        # Skip the loose bytecode cache as cross-builds do. Run the deferred bundle probe after install.
+        env:
+          T3CODE_DESKTOP_UNTRUSTED_BUNDLE: "true"
+        run: node scripts/build-desktop-artifact.ts --platform win --target nsis --arch x64 --build-version "$env:VERSION" --output-dir release
+      - name: Verify installer identity and install silently
+        run: |
+          $file = Get-Item "release/Chippy3-$env:VERSION-x64.exe"
+          $info = $file.VersionInfo
+          if ($info.ProductName -cne 'Chippy3' -or $info.ProductVersion -ne $env:VERSION) {
+            throw "Unexpected installer: $($info.ProductName) $($info.ProductVersion)"
+          }
+          $app = Join-Path $env:RUNNER_TEMP 'Chippy3'
+          $install = Start-Process $file.FullName -ArgumentList '/S', "/D=$app" -PassThru -Wait
+          if ($install.ExitCode -ne 0) { throw "Install failed: $($install.ExitCode)" }
+          node scripts/verify-windows-desktop-artifact.ts --app-dir "$app" --arch x64 --build-version "$env:VERSION" --verbose
+      - name: Stage installer and checksum
+        run: |
+          $file = Get-Item "release/Chippy3-$env:VERSION-x64.exe"
+          New-Item -ItemType Directory artifacts
+          $hash = (Get-FileHash -Algorithm SHA256 $file.FullName).Hash.ToLowerInvariant()
+          "$hash  $($file.Name)" | Set-Content artifacts/SHA256SUMS -Encoding ascii
+          Move-Item $file.FullName artifacts/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: chippy3-win-x64
+          path: artifacts/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
