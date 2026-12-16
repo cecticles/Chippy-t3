@@ -1,9 +1,16 @@
-import { ArrowLeftIcon, ArrowRightIcon, ChartNoAxesColumnIcon, SettingsIcon } from "lucide-react";
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  ChartNoAxesColumnIcon,
+  SettingsIcon,
+  WorkflowIcon,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { T, useGT } from "gt-react";
 import { memo } from "react";
-import { Link, useLocation, useNavigate } from "@tanstack/react-router";
+import { Link, useLocation, useMatches, useNavigate } from "@tanstack/react-router";
 
+import type { EnvironmentId } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { useEnvironmentIdentificationMode } from "../../hooks/useSettings";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
@@ -214,7 +221,7 @@ function SidebarUtilityItem({
   onClick: () => void;
 }) {
   return (
-    <SidebarMenuItem className="shrink-0">
+    <SidebarMenuItem className="min-w-6">
       <SharedTooltipTrigger
         render={
           <SidebarMenuButton aria-label={label} onClick={onClick} size="icon">
@@ -227,13 +234,30 @@ function SidebarUtilityItem({
   );
 }
 
-const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
+const SidebarUtilityMenu = memo(function SidebarUtilityMenu({
+  environmentId,
+}: {
+  environmentId: EnvironmentId | undefined;
+}) {
   const navigate = useNavigate();
   const navigateToMainApp = useNavigateToMainApp();
   const gt = useGT();
   const { isMobile, setOpenMobile } = useSidebarMobile();
   const isOnUtilityPage = useLocation({
     select: (location) => isSidebarUtilityPage(location.pathname),
+  });
+  const onSpine = useLocation({
+    select: (location) => location.pathname === "/workflows" && location.search.spine === true,
+  });
+  const utilityEnvironmentId = useMatches({
+    select: (matches) => {
+      const page = matches.at(-1);
+      if (page?.routeId === "/_chat/workflows") return page.search.env;
+      if (page?.routeId === "/_chat/issues") return page.search.selectedEnvironmentId;
+      if (page?.routeId === "/_chat/pull-requests")
+        return page.search.selectedEnvironmentId ?? page.search.environmentId;
+      return undefined;
+    },
   });
   const hasMcpFailures = useAtomValue(hasMcpFailuresAtom);
   const pullRequestsSupported = usePullRequestsSupported();
@@ -261,10 +285,16 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   };
 
   const handleUsageClick = () => {
-    if (isMobile) {
-      setOpenMobile(false);
-    }
+    closeMobileSidebar();
     void navigate({ to: "/usage" });
+  };
+
+  const handleSpineClick = () => {
+    closeMobileSidebar();
+    void navigate({
+      to: "/workflows",
+      search: { spine: true, env: environmentId ?? utilityEnvironmentId },
+    });
   };
 
   const handleBackClick = () => {
@@ -273,8 +303,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   };
 
   return (
-    // Keep room for undo and updates at the minimum sidebar width.
-    <SidebarMenu className="flex-row items-center @max-[14.5rem]:has-[[data-host-pressure]]:[&_[data-size=icon]]:max-w-6">
+    <SidebarMenu layout="footer">
       {isOnUtilityPage ? (
         <SidebarMenuItem className="min-w-0 flex-1">
           <SidebarMenuButton onClick={handleBackClick}>
@@ -324,6 +353,9 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
           ) : null}
         </>
       )}
+      {!onSpine && !hiddenEntries.includes("spine") ? (
+        <SidebarUtilityItem icon={<WorkflowIcon />} label={gt`Spine`} onClick={handleSpineClick} />
+      ) : null}
       <SidebarThreadUndoNotice />
       <SidebarUpdatePill />
       <SidebarHostPressureWarning />
@@ -333,8 +365,10 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
 
 export const SidebarChromeFooter = memo(function SidebarChromeFooter({
   isElectron,
+  environmentId,
 }: {
   isElectron: boolean;
+  environmentId: EnvironmentId | undefined;
 }) {
   return (
     <SidebarFooter className="@container">
@@ -344,7 +378,7 @@ export const SidebarChromeFooter = memo(function SidebarChromeFooter({
         <SidebarUpdateArchitectureWarning />
       </div>
       <div className={cn(isElectron && "drag-region")}>
-        <SidebarUtilityMenu />
+        <SidebarUtilityMenu environmentId={environmentId} />
       </div>
     </SidebarFooter>
   );

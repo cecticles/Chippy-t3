@@ -1,3 +1,5 @@
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as ServerConfig from "../config.ts";
 import { assert, it } from "@effect/vitest";
 import {
   ProviderDriverKind,
@@ -60,6 +62,8 @@ const instances = [
 ] as const;
 const layerRegistry = ProviderAdapterRegistry.layerFromProviderInstanceRegistry.pipe(
   Layer.provide(ModelManifest.layerTest),
+  Layer.provide(ServerConfig.layerTest("/workspace", { prefix: "provider-registry-" })),
+  Layer.provide(NodeServices.layer),
 );
 
 const providerInstanceRegistryLayer = (

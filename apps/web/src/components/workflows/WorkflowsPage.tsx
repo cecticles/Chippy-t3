@@ -44,7 +44,10 @@ const COPY_PATH = "copy-path";
 // The editor brings the code view's highlighter with it, which the run list has no use for.
 const WorkflowDefinitionEditor = lazy(() => import("./WorkflowDefinitionEditor"));
 
+const SpinePage = lazy(() => import("../spine/SpinePage"));
+
 export interface WorkflowsSearch extends WorkflowPaneState {
+  readonly spine?: true;
   readonly env?: string | undefined;
   readonly run?: string | undefined;
   /** Show the definition files instead of the runs: all of them, or `file` in the editor. */
@@ -57,6 +60,17 @@ export interface WorkflowsSearch extends WorkflowPaneState {
 }
 
 export function WorkflowsPage() {
+  const spine = useSearch({ from: "/_chat/workflows", select: (search) => search.spine });
+  return spine ? (
+    <Suspense>
+      <SpinePage />
+    </Suspense>
+  ) : (
+    <NativeWorkflowsPage />
+  );
+}
+
+function NativeWorkflowsPage() {
   const search = useSearch({ from: "/_chat/workflows" });
   const navigate = useNavigate();
   const gt = useGT();
@@ -343,6 +357,11 @@ export function WorkflowsPage() {
                 <span className="hidden sm:inline">
                   <T context="workflow definition files">Definitions</T>
                 </span>
+              </Button>
+            )}
+            {!editing && (
+              <Button size="sm" variant="outline" onClick={() => go({ ...env, spine: true })}>
+                <T>Spine</T>
               </Button>
             )}
           </WorkspacePageHeader>

@@ -1992,6 +1992,24 @@ export function createServerEnvironmentAtoms<R, E>(
     },
   });
 
+  const spineLibrary = createEnvironmentRpcQueryAtomFamily(runtime, {
+    label: "environment-data:server:spine:library",
+    tag: WS_METHODS.spineQuery,
+    idleTtlMs: 0,
+  });
+  const spineLive = createEnvironmentRpcQueryAtomFamily(runtime, {
+    label: "environment-data:server:spine:live",
+    tag: WS_METHODS.spineQuery,
+    idleTtlMs: 0,
+    refreshIntervalMs: 4_000,
+    isFinal: (value) =>
+      typeof value === "object" &&
+      value !== null &&
+      (("state" in value && value.state === "off") ||
+        ("status" in value &&
+          (value.status === "done" || value.status === "stopped" || value.status === "failed"))),
+  });
+
   // Read when an item's view opens: the live list holds only the newest runs of every subject.
   const workflowRunsAbout = createEnvironmentRpcQueryAtomFamily(runtime, {
     label: "environment-data:server:workflows:about",
@@ -2227,6 +2245,14 @@ export function createServerEnvironmentAtoms<R, E>(
     scheduledTaskWebhookDelivery: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:server:scheduled-task:webhook-delivery",
       tag: WS_METHODS.scheduledTasksGetWebhookDelivery,
+    }),
+    spineQuery: (target: Parameters<typeof spineLive>[0]) =>
+      target.input.action === "workflows" || target.input.action === "stages"
+        ? spineLibrary(target)
+        : spineLive(target),
+    spineCommand: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:spine:command",
+      tag: WS_METHODS.spineCommand,
     }),
     workflowsLive,
     workflowsLiveAcross,

@@ -96,3 +96,18 @@ Open **Open workflows** from the command palette (web/desktop). **Needs you** li
 - **Retries & pausing**: Failed code steps auto-retry after 5, 20, and 80 minutes (or immediately on **Resume**). Failed or timed-out agent steps pause for manual resume (offline-start failures auto-retry). Cancelling stops active agent turns and child runs permanently.
 - **Skipped runs**: Up to 500 skipped top-level runs are kept per workflow (configurable via **Settings → Labs → Skipped runs kept** or `"workflowSkippedRunsKept"` in `settings.json`).
 - **Always-on requirement**: Runs only advance while the server that started them is online.
+
+## Run Spine workflows
+
+Spine is an optional workflow engine with its own definitions and run history. You can use it on web and desktop with terminal access to the environment. The Workflows lab can stay off.
+
+1. On the machine running the T3 server, unpack a trusted T3-compatible Spine build. Set `T3CODE_SPINE_DIR` to the absolute path of the folder containing the start scripts and restart the server. T3 runs these scripts with the server account's permissions.
+2. Select **Spine** beside **Usage** at the bottom of the sidebar, or choose **Open Spine** from the command palette. Check the environment, then choose **Start Spine**.
+3. To try an approval without calling a model, choose **New workflow**, keep the sample JSON, then choose **Validate** and **Save**.
+4. Select a project, enter an initiative ID such as `demo`, and choose **Start run**. Open the run and choose **Approve** to finish it.
+
+To hide or restore the sidebar button, go to **Settings → General → Sidebar → Navigation entries → Spine**. The command palette action stays available when the button is hidden.
+
+For agent steps, leave the provider blank to use the project's default model. Some bundled workflows specify Pi or require Azure DevOps tools on the server. Steps that claim tickets or PRDs require Pi, Claude or Codex. You can open the associated T3 thread from the run.
+
+Spine stores its data in the server's state directory. When hosting multiple environments on the same machine, give each its own pair of loopback ports using `SPINE_PORT` (default 4173) and `T3CODE_SPINE_AGENT_PORT` (default 4174).
